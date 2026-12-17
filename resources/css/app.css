@@ -1,0 +1,435 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: 'Fredoka', ui-rounded, 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'Space Grotesk', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+body {
+    font-family: var(--font-sans);
+}
+
+.font-display {
+    font-family: var(--font-display);
+}
+
+/* Luminous Soft Gradient Backdrop (Zypcare #02437a / #18a896 Left -> #a3238e Soft Tint Right) */
+.bg-pharma-canvas {
+    background: linear-gradient(135deg, #eef5fb 0%, #eefaf8 32%, #f8eff7 68%, #f4e2f1 100%);
+    background-size: 220% 220%;
+    animation: gradient-drift 18s ease-in-out infinite;
+}
+
+/* GPU-Accelerated Vector Background Animations */
+@keyframes gradient-drift {
+    0%, 100% {
+        background-position: 0% 50%;
+    }
+    50% {
+        background-position: 100% 50%;
+    }
+}
+
+@keyframes orb-drift-a {
+    0%, 100% {
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+        transform: translate3d(42px, 28px, 0) scale(1.06);
+    }
+}
+
+@keyframes orb-drift-b {
+    0%, 100% {
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+        transform: translate3d(-46px, 32px, 0) scale(1.05);
+    }
+}
+
+@keyframes orb-drift-c {
+    0%, 100% {
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+        transform: translate3d(26px, -34px, 0) scale(1.07);
+    }
+}
+
+@keyframes wave-glide {
+    0%, 100% {
+        transform: translate3d(0, 0, 0);
+    }
+    50% {
+        transform: translate3d(28px, -10px, 0);
+    }
+}
+
+@keyframes wave-glide-reverse {
+    0%, 100% {
+        transform: translate3d(0, 0, 0);
+    }
+    50% {
+        transform: translate3d(-26px, 8px, 0);
+    }
+}
+
+@keyframes float-slow {
+    0%, 100% {
+        transform: translate3d(0, 0, 0);
+    }
+    50% {
+        transform: translate3d(0, -16px, 0);
+    }
+}
+
+@keyframes float-medium {
+    0%, 100% {
+        transform: translate3d(0, 0, 0);
+    }
+    50% {
+        transform: translate3d(10px, -12px, 0);
+    }
+}
+
+@keyframes float-reverse {
+    0%, 100% {
+        transform: translate3d(0, 0, 0);
+    }
+    50% {
+        transform: translate3d(-10px, 14px, 0);
+    }
+}
+
+@keyframes pulse-soft {
+    0%, 100% {
+        opacity: 0.25;
+    }
+    50% {
+        opacity: 0.55;
+    }
+}
+
+@keyframes orbit-spin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes hero-bob {
+    0%, 100% {
+        transform: translate3d(0, 0, 0);
+    }
+    50% {
+        transform: translate3d(0, -5px, 0);
+    }
+}
+
+/* Gameplay Feedback Animations */
+@keyframes card-shake {
+    0%, 100% {
+        transform: translate3d(0, 0, 0);
+    }
+    20% {
+        transform: translate3d(-6px, 0, 0) rotate(-0.6deg);
+    }
+    40% {
+        transform: translate3d(6px, 0, 0) rotate(0.6deg);
+    }
+    60% {
+        transform: translate3d(-4px, 0, 0);
+    }
+    80% {
+        transform: translate3d(4px, 0, 0);
+    }
+}
+
+@keyframes match-pop {
+    0% {
+        transform: scale(1);
+    }
+    40% {
+        transform: scale(1.032);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+
+@keyframes score-pop {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 8px, 0) scale(0.85);
+    }
+    25% {
+        opacity: 1;
+        transform: translate3d(0, -4px, 0) scale(1.1);
+    }
+    80% {
+        opacity: 1;
+        transform: translate3d(0, -10px, 0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(0, -16px, 0) scale(0.95);
+    }
+}
+
+@keyframes confetti-float {
+    0% {
+        transform: translate3d(0, -10px, 0) rotate(0deg);
+        opacity: 0;
+    }
+    15% {
+        opacity: 1;
+    }
+    100% {
+        transform: translate3d(0, 120px, 0) rotate(280deg);
+        opacity: 0;
+    }
+}
+
+@keyframes btn-shine-sweep {
+    0% {
+        transform: translate3d(-140%, 0, 0) skewX(-22deg);
+    }
+    35%, 100% {
+        transform: translate3d(260%, 0, 0) skewX(-22deg);
+    }
+}
+
+@keyframes card-shine-once {
+    0% {
+        transform: translate3d(-130%, 0, 0) skewX(-20deg);
+        opacity: 0.75;
+    }
+    100% {
+        transform: translate3d(240%, 0, 0) skewX(-20deg);
+        opacity: 0;
+    }
+}
+
+@keyframes beam-dash {
+    to {
+        stroke-dashoffset: -28;
+    }
+}
+
+@keyframes connector-draw-in {
+    from {
+        stroke-dasharray: 1200;
+        stroke-dashoffset: 1200;
+    }
+    to {
+        stroke-dasharray: 1200;
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes combo-pulse {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.08);
+    }
+}
+
+@keyframes progress-stripes {
+    0% {
+        background-position: 0% 50%;
+    }
+    100% {
+        background-position: 200% 50%;
+    }
+}
+
+.animate-orb-a {
+    animation: orb-drift-a 16s ease-in-out infinite;
+    will-change: transform;
+}
+
+.animate-orb-b {
+    animation: orb-drift-b 20s ease-in-out infinite;
+    will-change: transform;
+}
+
+.animate-orb-c {
+    animation: orb-drift-c 18s ease-in-out infinite;
+    will-change: transform;
+}
+
+.animate-wave-slow {
+    animation: wave-glide 14s ease-in-out infinite;
+    will-change: transform;
+}
+
+.animate-wave-reverse {
+    animation: wave-glide-reverse 17s ease-in-out infinite;
+    will-change: transform;
+}
+
+.animate-float-slow {
+    animation: float-slow 8s ease-in-out infinite;
+    will-change: transform;
+}
+
+.animate-float-medium {
+    animation: float-medium 6.5s ease-in-out infinite;
+    will-change: transform;
+}
+
+.animate-float-reverse {
+    animation: float-reverse 9s ease-in-out infinite;
+    will-change: transform;
+}
+
+.animate-pulse-soft {
+    animation: pulse-soft 4.5s ease-in-out infinite;
+}
+
+.animate-orbit-slow {
+    animation: orbit-spin 22s linear infinite;
+    will-change: transform;
+}
+
+.animate-hero-bob {
+    animation: hero-bob 3.2s ease-in-out infinite;
+    will-change: transform;
+}
+
+.animate-card-shake {
+    animation: card-shake 0.38s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-match-pop {
+    animation: match-pop 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-score-pop {
+    animation: score-pop 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-confetti {
+    animation: confetti-float 2.1s ease-out infinite;
+}
+
+.animate-combo-pulse {
+    animation: combo-pulse 1.4s ease-in-out infinite;
+}
+
+.drag-beam-flow {
+    animation: beam-dash 0.55s linear infinite;
+}
+
+.connector-draw {
+    animation: connector-draw-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.progress-bar-shine {
+    background-size: 200% 100%;
+    animation: progress-stripes 3s linear infinite;
+}
+
+.btn-arcade-shine::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 45%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.38), transparent);
+    animation: btn-shine-sweep 3.4s ease-in-out infinite;
+    pointer-events: none;
+}
+
+.card-matched-shine::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 42%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+    animation: card-shine-once 0.65s ease-out forwards;
+    pointer-events: none;
+}
+
+/* Flat Capsule Base */
+@layer components {
+    .capsule-3d {
+        position: relative;
+    }
+}
+
+/* Cross-OS & Cross-Browser Touch/Drag Smoothness (iOS Safari, Android, macOS, Windows) */
+html,
+body {
+    overscroll-behavior: none;
+    height: 100%;
+    height: 100dvh;
+}
+
+button,
+[role='button'] {
+    -webkit-tap-highlight-color: transparent;
+}
+
+.capsule-3d,
+[data-drop-type],
+img {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+}
+
+.overflow-y-auto {
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Custom Branded Pharma Drag Cursors */
+.cursor-pharma-grab {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='38' height='38' viewBox='0 0 28 28'%3E%3Ccircle cx='11.5' cy='4' r='2.5' fill='%2318a896' fill-opacity='0.3'/%3E%3Ccircle cx='11.5' cy='4' r='1.3' fill='%2318a896'/%3E%3Cpath d='M10 12.5V5.8a1.5 1.5 0 0 1 3 0v4.8h1.1a1.5 1.5 0 0 1 1.5 1.5v.5h1a1.5 1.5 0 0 1 1.5 1.5v.6h.7a1.4 1.4 0 0 1 1.4 1.4v2.3a5.2 5.2 0 0 1-5.2 5.2h-2.1a5.2 5.2 0 0 1-4.9-3.5l-1.5-4.1a1.4 1.4 0 0 1 2.4-1.2L10 16.2v-3.7Z' fill='%23ffffff' stroke='%23a3238e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 15 6, grab;
+}
+
+.cursor-pharma-grab:active,
+.cursor-pharma-grabbing,
+.cursor-pharma-grabbing * {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='38' height='38' viewBox='0 0 28 28'%3E%3Cpath d='M10 12.5V5.8a1.5 1.5 0 0 1 3 0v4.8h1.1a1.5 1.5 0 0 1 1.5 1.5v.5h1a1.5 1.5 0 0 1 1.5 1.5v.6h.7a1.4 1.4 0 0 1 1.4 1.4v2.3a5.2 5.2 0 0 1-5.2 5.2h-2.1a5.2 5.2 0 0 1-4.9-3.5l-1.5-4.1a1.4 1.4 0 0 1 2.4-1.2L10 16.2v-3.7Z' fill='%23a3238e' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 15 6, grabbing !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bg-pharma-canvas,
+    .animate-orb-a,
+    .animate-orb-b,
+    .animate-orb-c,
+    .animate-wave-slow,
+    .animate-wave-reverse,
+    .animate-float-slow,
+    .animate-float-medium,
+    .animate-float-reverse,
+    .animate-pulse-soft,
+    .animate-orbit-slow,
+    .animate-hero-bob,
+    .animate-card-shake,
+    .animate-match-pop,
+    .animate-score-pop,
+    .animate-confetti,
+    .animate-combo-pulse,
+    .drag-beam-flow,
+    .connector-draw,
+    .progress-bar-shine,
+    .btn-arcade-shine::after,
+    .card-matched-shine::after,
+    .animate-ping {
+        animation: none !important;
+    }
+}
