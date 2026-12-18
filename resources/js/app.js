@@ -1,44 +1,49 @@
 import './bootstrap';
 import Alpine from 'alpinejs';
 
-const PHARMA_PAIRS = [
+const DEFAULT_PHARMA_PAIRS = [
     {
         id: 1,
         product: 'Doxinate 24',
+        logoFile: 'doxinate-24.png',
         usp: 'Instant release & action in NVP',
-        icon: 'pregnancy_relief',
     },
     {
         id: 2,
         product: 'Elferri XT',
+        logoFile: 'elferri-xt.png',
         usp: 'Armed with liposomal technology – lesser side effects & better absorption',
-        icon: 'blood_iron',
     },
     {
         id: 3,
         product: 'Lactoflow',
+        logoFile: 'lactoflow.png',
         usp: 'Instant milk sufficiency',
-        icon: 'mother_baby',
     },
     {
         id: 4,
         product: 'Femarelle',
+        logoFile: 'femarelle.png',
         usp: 'The only PhytoSERM brand with patented DT56a',
-        icon: 'women_wellness',
     },
     {
         id: 5,
         product: 'Clofert Max',
+        logoFile: 'clofert-max.png',
         usp: 'Combipack maximizing male fertility',
-        icon: 'fertility',
     },
     {
         id: 6,
         product: 'Zynometol M',
+        logoFile: 'zynometol-m.png',
         usp: 'A Powerful Pair for Utmost Care in PMOS',
-        icon: 'paired_care',
     },
 ];
+
+const configuredPairs = window.PHARMA_GAME_CONFIG?.pairs;
+const PHARMA_PAIRS = Array.isArray(configuredPairs) && configuredPairs.length >= 3
+    ? configuredPairs
+    : DEFAULT_PHARMA_PAIRS;
 
 const PAIR_PALETTE = [
     {
@@ -98,7 +103,7 @@ function emptyDragState() {
         type: null,
         id: null,
         label: '',
-        icon: null,
+        logoUrl: '',
         startX: 0,
         startY: 0,
         x: 0,
@@ -588,6 +593,17 @@ Alpine.data('pharmaMatchGame', () => ({
         return item ? item.product : '';
     },
 
+    getBrandLogoUrl(itemOrFile) {
+        if (!itemOrFile) return '';
+        if (typeof itemOrFile === 'object') {
+            if (itemOrFile.logoUrl) return itemOrFile.logoUrl;
+            itemOrFile = itemOrFile.logoFile;
+        }
+        if (!itemOrFile) return '';
+        const base = (window.PHARMA_GAME_CONFIG?.brandsBaseUrl || '/images/brands').replace(/\/+$/, '');
+        return `${base}/${itemOrFile}`;
+    },
+
     isWrongProduct(id) {
         return this.wrongPair.productId === id;
     },
@@ -654,7 +670,7 @@ Alpine.data('pharmaMatchGame', () => ({
             type,
             id: item.id,
             label: type === 'product' ? item.product : item.usp,
-            icon: type === 'product' ? item.icon : null,
+            logoUrl: type === 'product' ? this.getBrandLogoUrl(item) : '',
             startX: event.clientX,
             startY: event.clientY,
             x: event.clientX,
@@ -892,6 +908,7 @@ Alpine.data('pharmaMatchGame', () => ({
             if (this.isComplete) {
                 this.stopTimer();
                 this.triggerSound('match', this.streak);
+                this.submitGameResult();
                 if (this._completionTimer !== null) {
                     clearTimeout(this._completionTimer);
                 }
@@ -936,6 +953,29 @@ Alpine.data('pharmaMatchGame', () => ({
                 this._wrongPairTimer = null;
             }, 420);
         }
+    },
+
+    submitGameResult() {
+        const submitUrl = window.PHARMA_GAME_CONFIG?.submitUrl;
+        if (!submitUrl) return;
+
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+        fetch(submitUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+            },
+            body: JSON.stringify({
+                score: this.score,
+                attempts: this.attempts,
+                time_taken_seconds: this.elapsedSeconds,
+            }),
+        }).catch(() => {
+            // Keep completion UX smooth even if network fails
+        });
     },
 
     updateConnectors() {

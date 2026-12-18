@@ -1,12 +1,30 @@
+@php
+    $siteSettings = \App\Models\SiteSetting::current();
+    $projectTitle = $siteSettings->project_title ?: config('app.name', 'Pharma Match Game');
+    $faviconUrl = $siteSettings->favicon_path
+        ? asset($siteSettings->favicon_path)
+        : asset('favicon.ico');
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-        <title>Pharma Match Game</title>
+        <meta name="csrf-token" content="{{ csrf_token() }}">
+        <title>{{ $projectTitle }}</title>
+        <link rel="icon" href="{{ $faviconUrl }}">
 
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=fredoka:400,500,600,700|plus-jakarta-sans:400,500,600,700,800|space-grotesk:400,500,600,700&display=swap" rel="stylesheet" />
+
+        <script>
+            window.PHARMA_GAME_CONFIG = {
+                submitUrl: @json(route('game.submit')),
+                registerUrl: @json(route('doctors.create')),
+                brandsBaseUrl: @json(asset('images/brands')),
+                pairs: @json($matchPairs ?? []),
+            };
+        </script>
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
 
@@ -17,13 +35,6 @@
         </style>
     </head>
     <body class="relative h-dvh w-full overflow-hidden bg-[#f4f9fc] text-slate-900 antialiased selection:bg-[#a3238e]/20 selection:text-[#5c1150]">
-        <!-- Background Image -->
-        <div
-            class="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat select-none"
-            style="background-image: url('{{ asset('images/bg.png') }}');"
-            aria-hidden="true"
-        ></div>
-
         <div
             x-data="pharmaMatchGame"
             x-cloak
@@ -32,8 +43,17 @@
             @pointermove.window="onPointerMove($event)"
             @pointerup.window="onPointerUp($event)"
             @pointercancel.window="onPointerCancel($event)"
-            class="relative mx-auto flex h-dvh w-full max-w-7xl flex-col justify-between gap-1.5 px-2.5 py-1.5 sm:gap-3 sm:px-6 sm:py-3.5 lg:gap-3.5 lg:px-8 lg:py-4 2xl:max-w-[1560px] 2xl:gap-4 2xl:px-10 2xl:py-6"
+            class="led-board-shell relative mx-auto flex h-dvh w-full max-w-7xl flex-col justify-between gap-1.5 px-2.5 py-1.5 sm:gap-3 sm:px-6 sm:py-3.5 lg:gap-3.5 lg:px-8 lg:py-4 2xl:max-w-[97.5rem] 2xl:gap-4 2xl:px-10 2xl:py-6"
         >
+            <!-- Background Image + Animated Kites & Clouds -->
+            <div
+                class="bg-pharma-backdrop pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-cover bg-center bg-no-repeat select-none"
+                :class="started ? 'is-gameplay-backdrop' : ''"
+                style="background-image: url('{{ asset('images/bg.png') }}');"
+                aria-hidden="true"
+            >
+                @include('partials.festive-backdrop')
+            </div>
             <!-- Top Header (shown after Start Game) -->
             <header x-show="started" x-transition.opacity.duration.200ms class="flex shrink-0 items-center justify-between gap-2 sm:gap-3">
                 <div class="flex min-w-0 items-center">
@@ -47,8 +67,14 @@
                     />
                 </div>
 
-                <!-- Header Game Controls: Fullscreen, Sound, Restart -->
+                <!-- Header Game Controls: Doctor Chip, Fullscreen, Sound, Restart -->
                 <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                    @isset($doctor)
+                        <div class="font-display hidden items-center gap-1.5 rounded-full border-2 border-b-3 border-[#02437a]/15 border-b-[#02437a]/30 bg-white/95 px-3 py-1.5 text-xs text-[#02437a] shadow-sm sm:inline-flex sm:text-sm">
+                            <span class="h-2 w-2 rounded-full bg-[#18a896]"></span>
+                            <span class="max-w-[11.25rem] truncate">Dr. {{ $doctor->doctor_name }}</span>
+                        </div>
+                    @endisset
                     <!-- Fullscreen Toggle -->
                     <button
                         x-show="canFullscreen"
@@ -57,7 +83,7 @@
                         :aria-pressed="isFullscreen"
                         :aria-label="isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'"
                         :title="isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'"
-                        class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border-2 border-b-4 border-white/90 border-b-slate-300 bg-white/95 p-1.5 text-slate-600 shadow-sm transition hover:-translate-y-0.5 hover:border-[#02437a]/40 hover:border-b-[#02437a]/60 hover:text-[#02437a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#02437a] active:translate-y-0.5 active:border-b-2 sm:min-h-[42px] sm:min-w-[42px] 2xl:min-h-[48px] 2xl:min-w-[48px]"
+                        class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border-2 border-b-4 border-white/90 border-b-slate-300 bg-white/95 p-1.5 text-slate-600 shadow-sm transition hover:-translate-y-0.5 hover:border-[#02437a]/40 hover:border-b-[#02437a]/60 hover:text-[#02437a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#02437a] active:translate-y-0.5 active:border-b-2 sm:min-h-[42px] sm:min-w-[42px] 2xl:min-h-[3rem] 2xl:min-w-[3rem]"
                     >
                         <svg x-show="!isFullscreen" class="h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
@@ -74,7 +100,7 @@
                         :aria-pressed="soundEnabled"
                         :aria-label="soundEnabled ? 'Mute sound effects' : 'Enable sound effects'"
                         :title="soundEnabled ? 'Sound On' : 'Sound Muted'"
-                        class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border-2 border-b-4 border-white/90 border-b-slate-300 bg-white/95 p-1.5 text-slate-600 shadow-sm transition hover:-translate-y-0.5 hover:border-[#02437a]/40 hover:border-b-[#02437a]/60 hover:text-[#02437a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#02437a] active:translate-y-0.5 active:border-b-2 sm:min-h-[42px] sm:min-w-[42px] 2xl:min-h-[48px] 2xl:min-w-[48px]"
+                        class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border-2 border-b-4 border-white/90 border-b-slate-300 bg-white/95 p-1.5 text-slate-600 shadow-sm transition hover:-translate-y-0.5 hover:border-[#02437a]/40 hover:border-b-[#02437a]/60 hover:text-[#02437a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#02437a] active:translate-y-0.5 active:border-b-2 sm:min-h-[42px] sm:min-w-[42px] 2xl:min-h-[3rem] 2xl:min-w-[3rem]"
                     >
                         <svg x-show="soundEnabled" class="h-4 w-4 text-[#02437a] sm:h-5 sm:w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M11 5 6 9H2v6h4l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7m2.8-9.8a9 9 0 0 1 0 12.6" />
@@ -89,7 +115,7 @@
                         x-show="started"
                         type="button"
                         @click="resetGame(true)"
-                        class="font-display inline-flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 border-b-4 border-[#a3238e]/30 border-b-[#a3238e]/45 bg-white/95 px-3 py-1 text-xs font-normal text-[#a3238e] shadow-sm backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-[#a3238e]/60 hover:border-b-[#a3238e] hover:bg-[#a3238e]/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a3238e] active:translate-y-0.5 active:border-b-2 sm:min-h-[42px] sm:px-4 sm:text-sm 2xl:min-h-[50px] 2xl:px-6 2xl:text-lg"
+                        class="font-display inline-flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 border-b-4 border-[#a3238e]/30 border-b-[#a3238e]/45 bg-white/95 px-3 py-1 text-xs font-normal text-[#a3238e] shadow-sm backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-[#a3238e]/60 hover:border-b-[#a3238e] hover:bg-[#a3238e]/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a3238e] active:translate-y-0.5 active:border-b-2 sm:min-h-[42px] sm:px-4 sm:text-sm 2xl:min-h-[3.125rem] 2xl:px-6 2xl:text-lg"
                     >
                         <svg class="h-3.5 w-3.5 sm:h-4 sm:w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5" />
@@ -230,7 +256,7 @@
                             <span class="bg-gradient-to-r from-[#a3238e] via-[#02437a] to-[#18a896] bg-clip-text text-transparent">Challenge</span>
                         </h2>
                         <p class="mx-auto mt-2 max-w-md text-xs leading-relaxed font-normal text-slate-600 sm:text-sm 2xl:text-lg">
-                            Pair all 6 pharmaceutical brands with their signature clinical USPs. Build streak combos for maximum score and Rank S!
+                            Pair all <span x-text="totalPairs"></span> pharmaceutical brands with their signature clinical USPs. Build streak combos for maximum score and Rank S!
                         </p>
 
                         <!-- Gamified Feature Chips (2 on first row, 3rd on next row on mobile; 1 row on sm+) -->
@@ -242,7 +268,7 @@
                                     <rect x="3" y="14" width="7" height="7" rx="1.5" />
                                     <rect x="14" y="14" width="7" height="7" rx="1.5" />
                                 </svg>
-                                6 Clinical Pairs
+                                <span><span x-text="totalPairs"></span> Clinical Pairs</span>
                             </span>
                             <span class="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-[#18a896]/30 bg-[#18a896]/8 px-2.5 py-1 text-[#0e7568] shadow-2xs sm:gap-1.5 sm:px-3 sm:py-1.5">
                                 <svg class="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
@@ -264,7 +290,7 @@
                             <button
                                 type="button"
                                 @click="startGame()"
-                                class="btn-arcade-shine font-display relative inline-flex min-h-[46px] w-full items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-2xl border-b-[5px] border-[#781668] bg-gradient-to-r from-[#a3238e] via-[#b834a2] to-[#c94bb4] px-3 py-2.5 text-xs font-medium tracking-wide text-white shadow-xl shadow-[#a3238e]/25 transition hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a3238e] focus-visible:ring-offset-2 active:translate-y-1 active:border-b-2 sm:min-h-[52px] sm:w-auto sm:gap-2 sm:px-8 sm:text-base 2xl:min-h-[58px] 2xl:px-10 2xl:text-lg"
+                                class="btn-arcade-shine font-display relative inline-flex min-h-[46px] w-full items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-2xl border-b-[5px] border-[#781668] bg-gradient-to-r from-[#a3238e] via-[#b834a2] to-[#c94bb4] px-3 py-2.5 text-xs font-medium tracking-wide text-white shadow-xl shadow-[#a3238e]/25 transition hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a3238e] focus-visible:ring-offset-2 active:translate-y-1 active:border-b-2 sm:min-h-[52px] sm:w-auto sm:gap-2 sm:px-8 sm:text-base 2xl:min-h-[3.625rem] 2xl:px-10 2xl:text-lg"
                             >
                                 <svg class="h-4 w-4 shrink-0 fill-current sm:h-5 sm:w-5" viewBox="0 0 24 24" aria-hidden="true">
                                     <path d="M8 5.14v14l11-7-11-7Z" />
@@ -275,7 +301,7 @@
                             <button
                                 type="button"
                                 @click="openHowToPlay()"
-                                class="font-display inline-flex min-h-[46px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl border-2 border-b-[5px] border-[#a3238e]/30 border-b-[#a3238e]/45 bg-white px-3 py-2.5 text-xs font-medium text-[#a3238e] shadow-md shadow-[#a3238e]/5 transition hover:-translate-y-0.5 hover:border-[#a3238e]/50 hover:bg-[#a3238e]/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a3238e] focus-visible:ring-offset-2 active:translate-y-1 active:border-b-2 sm:min-h-[52px] sm:w-auto sm:gap-2 sm:px-7 sm:text-base 2xl:min-h-[58px] 2xl:px-9 2xl:text-lg"
+                                class="font-display inline-flex min-h-[46px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl border-2 border-b-[5px] border-[#a3238e]/30 border-b-[#a3238e]/45 bg-white px-3 py-2.5 text-xs font-medium text-[#a3238e] shadow-md shadow-[#a3238e]/5 transition hover:-translate-y-0.5 hover:border-[#a3238e]/50 hover:bg-[#a3238e]/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a3238e] focus-visible:ring-offset-2 active:translate-y-1 active:border-b-2 sm:min-h-[52px] sm:w-auto sm:gap-2 sm:px-7 sm:text-base 2xl:min-h-[3.625rem] 2xl:px-9 2xl:text-lg"
                             >
                                 <svg class="h-4 w-4 shrink-0 text-[#a3238e] sm:h-5 sm:w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                     <circle cx="12" cy="12" r="9.5" />
@@ -308,20 +334,20 @@
                                 :d="connectors[{{ $i }}]?.d || ''"
                                 fill="none"
                                 :stroke="connectors[{{ $i }}]?.stroke || '#2563eb'"
-                                stroke-width="7"
                                 stroke-linecap="round"
                                 stroke-opacity="0.18"
+                                class="led-connector-glow"
                             />
                             <path
                                 :d="connectors[{{ $i }}]?.d || ''"
                                 fill="none"
                                 :stroke="connectors[{{ $i }}]?.stroke || '#2563eb'"
-                                stroke-width="3.5"
                                 stroke-linecap="round"
                                 stroke-opacity="0.92"
+                                class="led-connector-main"
                             />
-                            <circle :cx="connectors[{{ $i }}]?.x1 || 0" :cy="connectors[{{ $i }}]?.y1 || 0" r="5" fill="#FFFFFF" :stroke="connectors[{{ $i }}]?.stroke || '#2563eb'" stroke-width="2.6" />
-                            <circle :cx="connectors[{{ $i }}]?.x2 || 0" :cy="connectors[{{ $i }}]?.y2 || 0" r="5" fill="#FFFFFF" :stroke="connectors[{{ $i }}]?.stroke || '#2563eb'" stroke-width="2.6" />
+                            <circle :cx="connectors[{{ $i }}]?.x1 || 0" :cy="connectors[{{ $i }}]?.y1 || 0" r="5" fill="#FFFFFF" :stroke="connectors[{{ $i }}]?.stroke || '#2563eb'" class="led-connector-dot" />
+                            <circle :cx="connectors[{{ $i }}]?.x2 || 0" :cy="connectors[{{ $i }}]?.y2 || 0" r="5" fill="#FFFFFF" :stroke="connectors[{{ $i }}]?.stroke || '#2563eb'" class="led-connector-dot" />
                         </g>
                     @endfor
 
@@ -331,21 +357,20 @@
                             :d="liveDragLine?.d || ''"
                             fill="none"
                             :stroke="liveDragLine?.stroke || '#0284c7'"
-                            stroke-width="6"
                             stroke-linecap="round"
                             stroke-opacity="0.2"
+                            class="led-connector-drag-glow"
                         />
                         <path
                             :d="liveDragLine?.d || ''"
                             fill="none"
                             :stroke="liveDragLine?.stroke || '#0284c7'"
-                            stroke-width="3.2"
                             stroke-linecap="round"
                             stroke-dasharray="8 6"
-                            class="drag-beam-flow"
+                            class="drag-beam-flow led-connector-drag-main"
                         />
-                        <circle :cx="liveDragLine?.x1 || 0" :cy="liveDragLine?.y1 || 0" r="5" :fill="liveDragLine?.stroke || '#0284c7'" />
-                        <circle :cx="liveDragLine?.x2 || 0" :cy="liveDragLine?.y2 || 0" r="6" fill="#FFFFFF" :stroke="liveDragLine?.stroke || '#0284c7'" stroke-width="3" />
+                        <circle :cx="liveDragLine?.x1 || 0" :cy="liveDragLine?.y1 || 0" r="5" :fill="liveDragLine?.stroke || '#0284c7'" class="led-connector-dot" />
+                        <circle :cx="liveDragLine?.x2 || 0" :cy="liveDragLine?.y2 || 0" r="6" fill="#FFFFFF" :stroke="liveDragLine?.stroke || '#0284c7'" class="led-connector-dot" />
                     </g>
                 </svg>
 
@@ -368,13 +393,19 @@
                                 Pharmaceutical Products
                             </h2>
                         </div>
-                        <span class="font-mono rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-normal text-white ring-1 ring-white/30 backdrop-blur-xs sm:text-xs 2xl:px-3.5 2xl:text-sm">
-                            6 BRANDS
-                        </span>
+                        <span class="font-mono rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-normal text-white ring-1 ring-white/30 backdrop-blur-xs sm:text-xs 2xl:px-3.5 2xl:text-sm" x-text="`${totalPairs} BRANDS`"></span>
                     </div>
 
-                    <!-- Recessed Game Tray with 6 Tactile 3D Tile Cards -->
-                    <div class="flex min-h-0 flex-1 flex-col gap-1 bg-gradient-to-br from-[#02437a]/[0.05] via-[#a3238e]/[0.04] to-white/40 p-1 sm:gap-2 sm:p-2.5 lg:grid lg:grid-rows-6 lg:pr-0 2xl:gap-2.5 2xl:py-3 2xl:pl-3 2xl:pr-0">
+                    <!-- Recessed Game Tray with Dynamic Tactile Tile Cards -->
+                    <div
+                        class="flex min-h-0 flex-1 flex-col gap-1 bg-gradient-to-br from-[#02437a]/[0.05] via-[#a3238e]/[0.04] to-white/40 p-1 sm:gap-2 sm:p-2.5 lg:grid lg:pr-0 2xl:gap-2.5 2xl:py-3 2xl:pl-3 2xl:pr-0"
+                        :class="{
+                            'lg:grid-rows-3': totalPairs === 3,
+                            'lg:grid-rows-4': totalPairs === 4,
+                            'lg:grid-rows-5': totalPairs === 5,
+                            'lg:grid-rows-6': totalPairs === 6,
+                        }"
+                    >
                         <template x-for="item in products" :key="item.id">
                             <button
                                 type="button"
@@ -402,7 +433,7 @@
                                     justMatchedId === item.id ? 'animate-match-pop' : ''
                                 ]"
                             >
-                                <div class="flex min-w-0 items-center gap-2 sm:gap-3">
+                                <div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                                     <!-- 6-dot Drag Grip -->
                                     <svg class="h-3 w-2 shrink-0 text-slate-300 transition-colors group-hover:text-[#a3238e]/60 sm:h-4 sm:w-3" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true">
                                         <circle cx="3" cy="3.5" r="1.3" />
@@ -413,96 +444,15 @@
                                         <circle cx="9" cy="14.5" r="1.3" />
                                     </svg>
 
-                                    <!-- Product-Specific Clinical SVG Icons -->
-                                    <span
-                                        class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full shadow-inner ring-1 transition-transform duration-150 group-hover:scale-110 sm:h-9 sm:w-9 2xl:h-11 2xl:w-11"
-                                        :class="{
-                                            'bg-orange-50 ring-orange-200/80': item.icon === 'pregnancy_relief',
-                                            'bg-red-50 ring-red-200/80': item.icon === 'blood_iron',
-                                            'bg-sky-50 ring-sky-200/80': item.icon === 'mother_baby',
-                                            'bg-pink-50 ring-pink-200/80': item.icon === 'women_wellness',
-                                            'bg-indigo-50 ring-indigo-200/80': item.icon === 'fertility',
-                                            'bg-teal-50 ring-teal-200/80': item.icon === 'paired_care',
-                                        }"
-                                        aria-hidden="true"
-                                    >
-                                        <!-- Doxinate 24 -->
-                                        <template x-if="item.icon === 'pregnancy_relief'">
-                                            <svg class="h-4 w-4 sm:h-7 sm:w-7 2xl:h-8 2xl:w-8" viewBox="0 0 32 32" fill="none">
-                                                <circle cx="15" cy="7" r="3" fill="#EA580C" />
-                                                <path d="M12 11.5c0-.8.7-1.5 1.5-1.5h2.4c2.4 0 5.6 2.8 5.6 6.8 0 3.2-2.2 5.4-4.5 6.2V28h-5V11.5Z" fill="#FB923C" />
-                                                <path d="M12.5 14.5c2.2 0 4.8 1.5 4.8 4.2 0 1.8-1.4 3.1-3.3 3.4" stroke="#FFF7ED" stroke-width="1.6" stroke-linecap="round" />
-                                                <path d="M25.5 7v4M23.5 9h4" stroke="#EA580C" stroke-width="2" stroke-linecap="round" />
-                                            </svg>
-                                        </template>
-
-                                        <!-- Elferri XT -->
-                                        <template x-if="item.icon === 'blood_iron'">
-                                            <svg class="h-4 w-4 sm:h-7 sm:w-7 2xl:h-8 2xl:w-8" viewBox="0 0 32 32" fill="none">
-                                                <defs>
-                                                    <linearGradient id="bloodGrad" x1="16" y1="4" x2="16" y2="28" gradientUnits="userSpaceOnUse">
-                                                        <stop stop-color="#EF4444" />
-                                                        <stop offset="1" stop-color="#B91C1C" />
-                                                    </linearGradient>
-                                                </defs>
-                                                <path d="M16 4.2S8 13.6 8 19.6a8 8 0 0 0 16 0C24 13.6 16 4.2 16 4.2Z" fill="url(#bloodGrad)" />
-                                                <ellipse cx="16" cy="20" rx="4.2" ry="3.2" fill="#FCA5A5" fill-opacity="0.45" />
-                                                <ellipse cx="16" cy="20" rx="2.1" ry="1.4" fill="#B91C1C" fill-opacity="0.65" />
-                                                <path d="M12 18.5a4 4 0 0 1 1.2-3.2" stroke="#FEE2E2" stroke-width="1.6" stroke-linecap="round" />
-                                            </svg>
-                                        </template>
-
-                                        <!-- Lactoflow -->
-                                        <template x-if="item.icon === 'mother_baby'">
-                                            <svg class="h-4 w-4 sm:h-7 sm:w-7 2xl:h-8 2xl:w-8" viewBox="0 0 32 32" fill="none">
-                                                <circle cx="11.5" cy="8.5" r="3" fill="#0284C7" />
-                                                <path d="M6.5 25.5c0-5.2 2.4-9.5 5.5-9.5 2.4 0 4.5 1.8 6.5 3.6 1.5 1.4 3.5 1.4 5 0v5.9h-17Z" fill="#38BDF8" />
-                                                <circle cx="19.5" cy="14" r="2.4" fill="#0369A1" />
-                                                <path d="M25.5 5.5S22.5 9 22.5 11.2a3 3 0 0 0 6 0c0-2.2-3-5.7-3-5.7Z" fill="#0EA5E9" stroke="#E0F2FE" stroke-width="1" />
-                                            </svg>
-                                        </template>
-
-                                        <!-- Femarelle -->
-                                        <template x-if="item.icon === 'women_wellness'">
-                                            <svg class="h-4 w-4 sm:h-7 sm:w-7 2xl:h-8 2xl:w-8" viewBox="0 0 32 32" fill="none">
-                                                <path d="M16 4.5c2.2 2.8 3.2 5.4 3.2 8.2 0 2.2-1.4 3.8-3.2 3.8s-3.2-1.6-3.2-3.8c0-2.8 1-5.4 3.2-8.2Z" fill="#EC4899" />
-                                                <path d="M12.5 16c-3.5-.3-6-2.4-6.4-5.9 2.9.2 5.2 1.6 6.4 4.1V16ZM19.5 16c3.5-.3 6-2.4 6.4-5.9-2.9.2-5.2 1.6-6.4 4.1V16Z" fill="#F472B6" />
-                                                <circle cx="16" cy="18.5" r="4.5" fill="#FCE7F3" stroke="#DB2777" stroke-width="2" />
-                                                <path d="M16 23v5.5M13.5 26h5" stroke="#DB2777" stroke-width="2" stroke-linecap="round" />
-                                            </svg>
-                                        </template>
-
-                                        <!-- Clofert Max -->
-                                        <template x-if="item.icon === 'fertility'">
-                                            <svg class="h-4 w-4 sm:h-7 sm:w-7 2xl:h-8 2xl:w-8" viewBox="0 0 32 32" fill="none">
-                                                <circle cx="13.5" cy="18.5" r="6.5" fill="#E0E7FF" stroke="#4F46E5" stroke-width="2.5" />
-                                                <path d="M18.2 13.8 25.5 6.5M20 6.5h5.5V12" stroke="#4F46E5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-                                                <circle cx="13.5" cy="18.5" r="2.2" fill="#6366F1" />
-                                                <path d="M7 10.5v3M5.5 12h3" stroke="#818CF8" stroke-width="1.8" stroke-linecap="round" />
-                                            </svg>
-                                        </template>
-
-                                        <!-- Zynometol M -->
-                                        <template x-if="item.icon === 'paired_care'">
-                                            <svg class="h-4 w-4 sm:h-7 sm:w-7 2xl:h-8 2xl:w-8" viewBox="0 0 32 32" fill="none">
-                                                <circle cx="12.5" cy="16" r="6.5" fill="#CCFBF1" stroke="#0D9488" stroke-width="2.4" />
-                                                <circle cx="19.5" cy="16" r="6.5" fill="#99F6E4" fill-opacity="0.55" stroke="#0F766E" stroke-width="2.4" />
-                                                <path d="M16 13.5v5M13.5 16h5" stroke="#0F766E" stroke-width="2" stroke-linecap="round" />
-                                            </svg>
-                                        </template>
-                                    </span>
-
-                                    <div class="min-w-0">
-                                        <span class="font-display block truncate text-sm font-normal tracking-wide text-slate-900 sm:text-base lg:text-[19px] xl:text-[21px] 2xl:text-2xl" x-text="item.product"></span>
-                                        <span
-                                            class="hidden truncate text-xs sm:block 2xl:text-sm"
-                                            :class="isMatched(item.id)
-                                                ? 'font-normal text-slate-600'
-                                                : selectedProductId === item.id
-                                                    ? 'font-normal text-[#a3238e]'
-                                                    : 'font-medium text-slate-400'"
-                                            x-text="isMatched(item.id) ? 'Matched!' : (selectedProductId === item.id ? 'Selected — pick a USP' : 'Drag and Drop or tap')"
-                                        ></span>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center">
+                                            <img
+                                                :src="getBrandLogoUrl(item)"
+                                                :alt="item.product"
+                                                draggable="false"
+                                                class="pointer-events-none h-5.5 w-auto max-w-[180px] select-none object-contain object-left sm:h-7 sm:max-w-[225px] lg:h-7.5 lg:max-w-[240px] xl:h-8.5 xl:max-w-[265px] 2xl:h-9.5 2xl:max-w-[18.5rem]"
+                                            />
+                                        </div>
                                     </div>
                                 </div>
 
@@ -552,13 +502,19 @@
                                 Key USPs &amp; Clinical Benefits
                             </h2>
                         </div>
-                        <span class="font-mono rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-normal text-white ring-1 ring-white/30 backdrop-blur-xs sm:text-xs 2xl:px-3.5 2xl:text-sm">
-                            6 USPS
-                        </span>
+                        <span class="font-mono rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-normal text-white ring-1 ring-white/30 backdrop-blur-xs sm:text-xs 2xl:px-3.5 2xl:text-sm" x-text="`${totalPairs} USPS`"></span>
                     </div>
 
-                    <!-- Recessed Game Tray with 6 Tactile 3D Tile Cards -->
-                    <div class="flex min-h-0 flex-1 flex-col gap-1 bg-gradient-to-bl from-[#02437a]/[0.05] via-[#a3238e]/[0.04] to-white/40 p-1 sm:gap-2 sm:p-2.5 lg:grid lg:grid-rows-6 lg:pl-0 2xl:gap-2.5 2xl:py-3 2xl:pr-3 2xl:pl-0">
+                    <!-- Recessed Game Tray with Dynamic Tactile Tile Cards -->
+                    <div
+                        class="flex min-h-0 flex-1 flex-col gap-1 bg-gradient-to-bl from-[#02437a]/[0.05] via-[#a3238e]/[0.04] to-white/40 p-1 sm:gap-2 sm:p-2.5 lg:grid lg:pl-0 2xl:gap-2.5 2xl:py-3 2xl:pr-3 2xl:pl-0"
+                        :class="{
+                            'lg:grid-rows-3': totalPairs === 3,
+                            'lg:grid-rows-4': totalPairs === 4,
+                            'lg:grid-rows-5': totalPairs === 5,
+                            'lg:grid-rows-6': totalPairs === 6,
+                        }"
+                    >
                         <template x-for="item in usps" :key="item.id">
                             <button
                                 type="button"
@@ -593,7 +549,7 @@
                                                 : 'border-slate-300 bg-white group-hover:border-[#18a896] group-hover:bg-[#18a896]/10'"
                                         aria-hidden="true"
                                     ></span>
-                                    <p class="line-clamp-2 text-[11px] leading-tight font-medium text-slate-800 sm:text-[15px] sm:leading-snug lg:text-[16.5px] xl:text-[18px] 2xl:text-xl min-[1800px]:text-[22px]" x-text="item.usp"></p>
+                                    <p class="line-clamp-2 text-[11px] leading-tight font-medium text-slate-800 sm:text-[15px] sm:leading-snug lg:text-[16.5px] xl:text-[18px] 2xl:text-xl min-[1800px]:text-[1.375rem]" x-text="item.usp"></p>
                                 </div>
 
                                 <template x-if="isMatched(item.id)">
@@ -623,74 +579,33 @@
             <div
                 x-show="pointerDrag.active"
                 aria-hidden="true"
-                class="capsule-3d pointer-events-none fixed left-0 top-0 z-50 max-w-[270px] overflow-hidden border-2 border-b-[5px] py-2.5 shadow-2xl backdrop-blur-md will-change-transform sm:max-w-xs"
+                class="capsule-3d pointer-events-none fixed left-0 top-0 z-50 max-w-[17rem] overflow-hidden border-2 border-b-[5px] py-2 shadow-2xl backdrop-blur-md will-change-transform sm:max-w-xs"
                 :class="pointerDrag.type === 'product'
-                    ? 'rounded-l-full rounded-r-none pl-3.5 pr-4 border-[#a3238e] border-b-[#781668] bg-gradient-to-b from-white to-[#a3238e]/10 text-slate-900 shadow-[#a3238e]/25'
+                    ? 'rounded-l-full rounded-r-none pl-4 pr-5 border-[#a3238e] border-b-[#781668] bg-white/95 text-slate-900 shadow-[#a3238e]/25'
                     : 'rounded-r-full rounded-l-none pl-4 pr-5 border-[#18a896] border-b-[#0e7568] bg-gradient-to-b from-white to-[#eefaf8] text-slate-900 shadow-[#18a896]/25'"
                 :style="`transform: translate3d(${pointerDrag.x}px, ${pointerDrag.y}px, 0) translate(-50%, -120%) rotate(1.5deg);`"
             >
                 <div class="flex items-center gap-2.5">
                     <template x-if="pointerDrag.type === 'product'">
-                        <span
-                            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg shadow-inner ring-1"
-                            :class="{
-                                'bg-orange-50 ring-orange-200/80': pointerDrag.icon === 'pregnancy_relief',
-                                'bg-red-50 ring-red-200/80': pointerDrag.icon === 'blood_iron',
-                                'bg-sky-50 ring-sky-200/80': pointerDrag.icon === 'mother_baby',
-                                'bg-pink-50 ring-pink-200/80': pointerDrag.icon === 'women_wellness',
-                                'bg-indigo-50 ring-indigo-200/80': pointerDrag.icon === 'fertility',
-                                'bg-teal-50 ring-teal-200/80': pointerDrag.icon === 'paired_care',
-                            }"
-                        >
-                            <template x-if="pointerDrag.icon === 'pregnancy_relief'">
-                                <svg class="h-5 w-5" viewBox="0 0 32 32" fill="none">
-                                    <circle cx="15" cy="7" r="3" fill="#EA580C" />
-                                    <path d="M12 11.5c0-.8.7-1.5 1.5-1.5h2.4c2.4 0 5.6 2.8 5.6 6.8 0 3.2-2.2 5.4-4.5 6.2V28h-5V11.5Z" fill="#FB923C" />
-                                    <path d="M25.5 7v4M23.5 9h4" stroke="#EA580C" stroke-width="2" stroke-linecap="round" />
-                                </svg>
-                            </template>
-                            <template x-if="pointerDrag.icon === 'blood_iron'">
-                                <svg class="h-5 w-5" viewBox="0 0 32 32" fill="none">
-                                    <path d="M16 4.2S8 13.6 8 19.6a8 8 0 0 0 16 0C24 13.6 16 4.2 16 4.2Z" fill="#DC2626" />
-                                    <ellipse cx="16" cy="20" rx="4.2" ry="3.2" fill="#FCA5A5" fill-opacity="0.45" />
-                                </svg>
-                            </template>
-                            <template x-if="pointerDrag.icon === 'mother_baby'">
-                                <svg class="h-5 w-5" viewBox="0 0 32 32" fill="none">
-                                    <circle cx="11.5" cy="8.5" r="3" fill="#0284C7" />
-                                    <path d="M6.5 25.5c0-5.2 2.4-9.5 5.5-9.5 2.4 0 4.5 1.8 6.5 3.6 1.5 1.4 3.5 1.4 5 0v5.9h-17Z" fill="#38BDF8" />
-                                    <circle cx="19.5" cy="14" r="2.4" fill="#0369A1" />
-                                </svg>
-                            </template>
-                            <template x-if="pointerDrag.icon === 'women_wellness'">
-                                <svg class="h-5 w-5" viewBox="0 0 32 32" fill="none">
-                                    <path d="M16 4.5c2.2 2.8 3.2 5.4 3.2 8.2 0 2.2-1.4 3.8-3.2 3.8s-3.2-1.6-3.2-3.8c0-2.8 1-5.4 3.2-8.2Z" fill="#EC4899" />
-                                    <circle cx="16" cy="18.5" r="4.5" fill="#FCE7F3" stroke="#DB2777" stroke-width="2" />
-                                    <path d="M16 23v5.5M13.5 26h5" stroke="#DB2777" stroke-width="2" stroke-linecap="round" />
-                                </svg>
-                            </template>
-                            <template x-if="pointerDrag.icon === 'fertility'">
-                                <svg class="h-5 w-5" viewBox="0 0 32 32" fill="none">
-                                    <circle cx="13.5" cy="18.5" r="6.5" fill="#E0E7FF" stroke="#4F46E5" stroke-width="2.5" />
-                                    <path d="M18.2 13.8 25.5 6.5M20 6.5h5.5V12" stroke="#4F46E5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-                                </svg>
-                            </template>
-                            <template x-if="pointerDrag.icon === 'paired_care'">
-                                <svg class="h-5 w-5" viewBox="0 0 32 32" fill="none">
-                                    <circle cx="12.5" cy="16" r="6.5" fill="#CCFBF1" stroke="#0D9488" stroke-width="2.4" />
-                                    <circle cx="19.5" cy="16" r="6.5" fill="#99F6E4" fill-opacity="0.55" stroke="#0F766E" stroke-width="2.4" />
-                                </svg>
-                            </template>
-                        </span>
+                        <div class="min-w-0">
+                            <img
+                                :src="pointerDrag.logoUrl"
+                                :alt="pointerDrag.label"
+                                draggable="false"
+                                class="h-6.5 w-auto max-w-[11.5rem] object-contain object-left sm:h-7.5 sm:max-w-[14rem]"
+                            />
+                        </div>
                     </template>
                     <template x-if="pointerDrag.type === 'usp'">
-                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#18a896]/10 text-[#18a896] ring-1 ring-[#18a896]/25">
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M12 2.5l2.8 5.7 6.3.9-4.5 4.4 1.1 6.2L12 16.8l-5.7 2.9 1.1-6.2-4.5-4.4 6.3-.9L12 2.5Z" />
-                            </svg>
-                        </span>
+                        <div class="flex items-center gap-2">
+                            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#18a896]/10 text-[#18a896] ring-1 ring-[#18a896]/25">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M12 2.5l2.8 5.7 6.3.9-4.5 4.4 1.1 6.2L12 16.8l-5.7 2.9 1.1-6.2-4.5-4.4 6.3-.9L12 2.5Z" />
+                                </svg>
+                            </span>
+                            <span class="font-display line-clamp-2 text-xs font-normal sm:text-sm" x-text="pointerDrag.label"></span>
+                        </div>
                     </template>
-                    <span class="font-display line-clamp-2 text-xs font-normal sm:text-sm" x-text="pointerDrag.label"></span>
                 </div>
             </div>
 
@@ -799,14 +714,8 @@
                                             'card-matched-shine animate-match-pop border-[#02437a]/60 border-b-[#02437a] bg-gradient-to-r from-[#eef5fb] via-[#eefaf8] to-white': demoPhase === 'matched',
                                         }"
                                     >
-                                        <div class="flex min-w-0 items-center gap-2 sm:gap-2.5">
-                                            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-50 ring-1 ring-orange-200/80 sm:h-8 sm:w-8">
-                                                <svg class="h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                                                    <circle cx="15" cy="7" r="3" fill="#EA580C" />
-                                                    <path d="M12 11.5c0-.8.7-1.5 1.5-1.5h2.4c2.4 0 5.6 2.8 5.6 6.8 0 3.2-2.2 5.4-4.5 6.2V28h-5V11.5Z" fill="#FB923C" />
-                                                </svg>
-                                            </span>
-                                            <span class="font-display truncate text-xs font-normal text-slate-900 sm:text-[15px] md:text-base">Doxinate 24</span>
+                                        <div class="min-w-0 flex-1">
+                                            <img src="{{ asset('images/brands/doxinate-24.png') }}" alt="Doxinate 24" draggable="false" class="h-5 w-auto max-w-[8.5rem] object-contain object-left sm:h-6 sm:max-w-[10.5rem]" />
                                         </div>
                                         <span
                                             x-show="demoPhase !== 'matched'"
@@ -823,41 +732,24 @@
 
                                     <!-- Row 2: Elferri XT -->
                                     <div class="capsule-3d flex min-h-[48px] items-center justify-between gap-2 rounded-l-full rounded-r-none border-2 border-b-4 border-slate-200 border-b-slate-300 bg-gradient-to-b from-white to-slate-100 py-2 pl-3 pr-2.5 sm:h-15 sm:pl-5 sm:pr-4">
-                                        <div class="flex min-w-0 items-center gap-2 sm:gap-2.5">
-                                            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-50 ring-1 ring-red-200/80 sm:h-8 sm:w-8">
-                                                <svg class="h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                                                    <path d="M16 4.2S8 13.6 8 19.6a8 8 0 0 0 16 0C24 13.6 16 4.2 16 4.2Z" fill="#DC2626" />
-                                                </svg>
-                                            </span>
-                                            <span class="font-display truncate text-xs font-normal text-slate-900 sm:text-[15px] md:text-base">Elferri XT</span>
+                                        <div class="min-w-0 flex-1">
+                                            <img src="{{ asset('images/brands/elferri-xt.png') }}" alt="Elferri XT" draggable="false" class="h-5 w-auto max-w-[8.5rem] object-contain object-left sm:h-6 sm:max-w-[10.5rem]" />
                                         </div>
                                         <span class="h-3 w-3 shrink-0 rounded-full border-2 border-slate-300 bg-white sm:h-3.5 sm:w-3.5"></span>
                                     </div>
 
                                     <!-- Row 3: Lactoflow -->
                                     <div class="capsule-3d flex min-h-[48px] items-center justify-between gap-2 rounded-l-full rounded-r-none border-2 border-b-4 border-slate-200 border-b-slate-300 bg-gradient-to-b from-white to-slate-100 py-2 pl-3 pr-2.5 sm:h-15 sm:pl-5 sm:pr-4">
-                                        <div class="flex min-w-0 items-center gap-2 sm:gap-2.5">
-                                            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sky-50 ring-1 ring-sky-200/80 sm:h-8 sm:w-8">
-                                                <svg class="h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                                                    <circle cx="11.5" cy="8.5" r="3" fill="#0284C7" />
-                                                    <path d="M6.5 25.5c0-5.2 2.4-9.5 5.5-9.5 2.4 0 4.5 1.8 6.5 3.6 1.5 1.4 3.5 1.4 5 0v5.9h-17Z" fill="#38BDF8" />
-                                                </svg>
-                                            </span>
-                                            <span class="font-display truncate text-xs font-normal text-slate-900 sm:text-[15px] md:text-base">Lactoflow</span>
+                                        <div class="min-w-0 flex-1">
+                                            <img src="{{ asset('images/brands/lactoflow.png') }}" alt="Lactoflow" draggable="false" class="h-5 w-auto max-w-[8.5rem] object-contain object-left sm:h-6 sm:max-w-[10.5rem]" />
                                         </div>
                                         <span class="h-3 w-3 shrink-0 rounded-full border-2 border-slate-300 bg-white sm:h-3.5 sm:w-3.5"></span>
                                     </div>
 
                                     <!-- Row 4: Femarelle -->
                                     <div class="capsule-3d flex min-h-[48px] items-center justify-between gap-2 rounded-l-full rounded-r-none border-2 border-b-4 border-slate-200 border-b-slate-300 bg-gradient-to-b from-white to-slate-100 py-2 pl-3 pr-2.5 sm:h-15 sm:pl-5 sm:pr-4">
-                                        <div class="flex min-w-0 items-center gap-2 sm:gap-2.5">
-                                            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-pink-50 ring-1 ring-pink-200/80 sm:h-8 sm:w-8">
-                                                <svg class="h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                                                    <path d="M16 4.5c2.2 2.8 3.2 5.4 3.2 8.2 0 2.2-1.4 3.8-3.2 3.8s-3.2-1.6-3.2-3.8c0-2.8 1-5.4 3.2-8.2Z" fill="#EC4899" />
-                                                    <circle cx="16" cy="18.5" r="4.5" fill="#FCE7F3" stroke="#DB2777" stroke-width="2" />
-                                                </svg>
-                                            </span>
-                                            <span class="font-display truncate text-xs font-normal text-slate-900 sm:text-[15px] md:text-base">Femarelle</span>
+                                        <div class="min-w-0 flex-1">
+                                            <img src="{{ asset('images/brands/femarelle.png') }}" alt="Femarelle" draggable="false" class="h-5 w-auto max-w-[8.5rem] object-contain object-left sm:h-6 sm:max-w-[10.5rem]" />
                                         </div>
                                         <span class="h-3 w-3 shrink-0 rounded-full border-2 border-slate-300 bg-white sm:h-3.5 sm:w-3.5"></span>
                                     </div>
@@ -924,7 +816,7 @@
                                 }"
                             >
                                 <div class="capsule-3d -translate-x-1/2 -translate-y-3 rotate-2 rounded-l-full rounded-r-none border-2 border-b-4 border-[#a3238e] border-b-[#781668] bg-white px-3.5 py-1.5 shadow-xl shadow-[#a3238e]/25">
-                                    <span class="font-display text-xs font-normal text-slate-900 sm:text-sm">Doxinate 24</span>
+                                    <img src="{{ asset('images/brands/doxinate-24.png') }}" alt="Doxinate 24" draggable="false" class="h-4 w-auto max-w-[7.5rem] object-contain sm:h-5" />
                                 </div>
                                 <div class="-mt-1 flex justify-center">
                                     <svg class="h-7 w-7 text-slate-800 drop-shadow-md" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -1003,7 +895,7 @@
                             <p class="font-mono text-xs font-normal tracking-widest text-white/80 uppercase">Challenge Cleared</p>
                             <h2 id="completion-title" class="font-display mt-0.5 text-2xl font-normal sm:text-3xl" x-text="rankInfo.title"></h2>
                             <p class="mt-1 text-xs text-white/90 sm:text-base">
-                                All 6 pharmaceutical pairs matched!
+                                All <span x-text="totalPairs"></span> pharmaceutical pairs matched!
                             </p>
                         </div>
                     </div>
@@ -1022,18 +914,31 @@
 
                         <div class="mt-5 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
                             <template x-for="pair in pairs" :key="pair.id">
-                                <div class="flex flex-col gap-0.5 rounded-xl border border-[#18a896]/25 bg-[#eefaf8]/70 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                                    <span class="font-display shrink-0 text-sm font-normal text-slate-900 sm:text-base" x-text="pair.product"></span>
-                                    <span class="text-xs font-medium text-slate-600 sm:text-right sm:text-sm" x-text="pair.usp"></span>
+                                <div class="flex flex-col gap-1 rounded-xl border border-[#18a896]/25 bg-[#eefaf8]/70 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                                    <div class="min-w-0 sm:max-w-[46%]">
+                                        <img
+                                            :src="getBrandLogoUrl(pair)"
+                                            :alt="pair.product"
+                                            draggable="false"
+                                            class="h-5.5 w-auto max-w-[10.5rem] object-contain object-left sm:h-6"
+                                        />
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-700 sm:text-right sm:text-sm" x-text="pair.usp"></span>
                                 </div>
                             </template>
                         </div>
 
-                        <div class="mt-6 flex shrink-0 justify-end">
+                        <div class="mt-6 flex shrink-0 flex-col-reverse gap-2.5 sm:flex-row sm:items-center sm:justify-end">
+                            <a
+                                href="{{ route('doctors.create') }}"
+                                class="font-display inline-flex min-h-[3.125rem] w-full items-center justify-center gap-2 rounded-2xl border-2 border-b-4 border-[#02437a]/25 border-b-[#02437a]/40 bg-white px-6 py-3 text-sm font-normal text-[#02437a] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#eef5fb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#02437a] active:translate-y-0.5 active:border-b-2 sm:w-auto sm:text-base"
+                            >
+                                Back to Home
+                            </a>
                             <button
                                 type="button"
                                 @click="resetGame(true)"
-                                class="btn-arcade-shine font-display relative inline-flex min-h-[50px] w-full items-center justify-center gap-2 overflow-hidden rounded-2xl border-b-4 border-[#781668] bg-gradient-to-r from-[#a3238e] via-[#b834a2] to-[#c94bb4] px-9 py-3 text-sm font-normal tracking-wide text-white shadow-lg shadow-[#a3238e]/25 transition hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a3238e] focus-visible:ring-offset-2 active:translate-y-0.5 active:border-b-2 sm:w-auto sm:text-base"
+                                class="btn-arcade-shine font-display relative inline-flex min-h-[3.125rem] w-full items-center justify-center gap-2 overflow-hidden rounded-2xl border-b-4 border-[#781668] bg-gradient-to-r from-[#a3238e] via-[#b834a2] to-[#c94bb4] px-9 py-3 text-sm font-normal tracking-wide text-white shadow-lg shadow-[#a3238e]/25 transition hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a3238e] focus-visible:ring-offset-2 active:translate-y-0.5 active:border-b-2 sm:w-auto sm:text-base"
                             >
                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5" />
